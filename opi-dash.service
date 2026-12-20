@@ -1,0 +1,12 @@
+# Example unit (adjust paths for your board)
+[Unit]
+Description=Orange Pi web dashboard
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/opi-dash.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
