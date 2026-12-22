@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Mahima Home Server</title>
 <style>
-:root{--bg:#07070d;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09);--txt:#f2f2f7;--mute:#9a9ab0;--a1:#ff8a1f;--a2:#ff3d7f;--a3:#7c5cff;--ok:#2ee59d;--bad:#ff4d5e}
+:root{color-scheme:dark;--bg:#07070d;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09);--txt:#f2f2f7;--mute:#9a9ab0;--a1:#ff8a1f;--a2:#ff3d7f;--a3:#7c5cff;--ok:#2ee59d;--bad:#ff4d5e}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--bg);color:var(--txt);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Sinhala",sans-serif;min-height:100%}
 body{overflow-x:hidden}
@@ -74,7 +74,7 @@ a.svc.nolink{cursor:default}
 .ico{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,rgba(255,138,31,.25),rgba(124,92,255,.25));border:1px solid var(--line)}
 .svc .t{flex:1;min-width:0}.svc .t b{display:block}
 .svc .t small{color:var(--mute);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.dock{display:flex;flex-direction:column;gap:9px;max-height:240px;overflow:auto}
+.dock{display:flex;flex-direction:column;gap:9px;max-height:240px;overflow:hidden auto;padding-right:12px;margin-right:-8px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;overscroll-behavior:contain}
 .dk{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13.5px}
 .dk i{grid-column:1/-1;height:5px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden}
 .dk i em{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--a1),var(--a2))}
