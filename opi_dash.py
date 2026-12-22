@@ -12,11 +12,13 @@ import psutil
 HOST, PORT = "127.0.0.1", 8088
 WEB = "/usr/local/share/opi-dash/index.html"
 NET_IF = ("wlan", "end", "eth")
-NV = "/srv/dev-disk-by-uuid-cb678e8e-5e01-420b-b419-3e00c23d8ae9"
+NV = "/srv/dev-disk-by-uuid-<nvme-uuid>"
 EXPORT_MARK = NV + "/backup/export/LAST-EXPORT.txt"
 NPU_DB = "/var/lib/npu-tagger/tags.db"
 SCRUTINY = "http://127.0.0.1:8089/api/summary"
-# key, name, local port to check, url template ({ts} tailscale name, {ip} tailscale ip), icon, subtitle, group
+# key, name, local port to check (or container name), url template ({ts} tailscale name, {ip} tailscale ip), icon, subtitle, group
+LAB = "DevOps & Security Lab"
+TOOLS = "Security, Design & Study Tools"
 SERVICES = [
     ("nextcloud", "Nextcloud", 8085, "https://{ts}", "☁️", "Files · Calendar · Contacts", "Cloud"),
     ("immich", "Immich", 2283, "http://{ip}:2283", "🖼️", "Photos · faces · smart search", "Cloud"),
@@ -25,9 +27,21 @@ SERVICES = [
     ("search", "Mahima Search", 8087, "https://{ts}:8888", "🔎", "SearXNG", "Privacy"),
     ("adguard", "AdGuard Home", 8080, "http://{ip}:8080", "🛡️", "Ad blocking", "Privacy"),
     ("jellyfin", "Jellyfin", 8096, "http://{ip}:8096", "🎬", "Movies & TV", "Media & AI"),
-    ("openclaw", "OpenClaw AI", 18789, "", "🤖", "Telegram assistant", "Media & AI"),
+    ("joplin", "Joplin Notes", 8085, "https://{ts}/apps/files/?dir=/Joplin", "📝", "Notes · Journal sync", "Cloud"),
     ("kuma", "Uptime Kuma", 3001, "http://{ip}:3001", "💓", "Monitoring", "System"),
     ("scrutiny", "Scrutiny", 8089, "https://{ts}:9443", "🩺", "NVMe health", "System"),
+    ("gitea", "Gitea", 3000, "http://{ip}:3000/user/login", "🍵", "My own GitHub · user: mahima", LAB),
+    ("grafana", "Grafana", 3002, "http://{ip}:3002/d/opi-soc-ops", "📊", "Graphs & alerts · user: admin", LAB),
+    # background apps without a login: their data is shown in Grafana. Cowrie must not be port-probed.
+    ("prometheus", "Prometheus", "prometheus", "http://{ip}:3002/d/opi-soc-ops", "🔥", "Collects metrics · opens Grafana", LAB),
+    ("suricata", "Suricata", "suricata", "http://{ip}:3002/d/opi-soc-ops", "🚨", "Network IDS · opens Grafana", LAB),
+    ("cowrie", "Cowrie", "cowrie", "http://{ip}:3002/d/opi-soc-ops", "🍯", "SSH honeypot · opens Grafana", LAB),
+    ("cyberchef", "CyberChef", 8090, "https://{ts}:7444", "👨‍🍳", "Decode · encrypt · forensics", TOOLS),
+    ("netalertx", "NetAlertX", 20211, "https://{ts}:7449", "📡", "Who is on my network", TOOLS),
+    ("bentopdf", "BentoPDF", 8091, "https://{ts}:7445", "📄", "PDF tools", TOOLS),
+    ("convertx", "ConvertX", 8092, "https://{ts}:7446", "🔄", "File converter", TOOLS),
+    ("excalidraw", "Excalidraw", 8093, "https://{ts}:7447", "✏️", "Whiteboard · diagrams", TOOLS),
+    ("linkding", "linkding", 8094, "https://{ts}:7448", "🔖", "Bookmarks · user: mahima", TOOLS),
     ("smb", "SMB share", 445, "", "📁", "Laptop network drive", "System"),
     ("ssh", "SSH", 22, "", "⌨️", "Key-only login", "System"),
 ]
@@ -66,6 +80,16 @@ def port_up(port):
             return True
     except OSError:
         return False
+
+
+def svc_up(key, target):
+    if key == "ssh":
+        return sh(["systemctl", "is-active", "ssh"]).strip() == "active"
+    if isinstance(target, str):
+        with LOCK:
+            names = {r["name"] for r in STATE["docker"]}
+        return target in names if names else None
+    return port_up(target)
 
 
 def cpu_temp():
@@ -140,7 +164,7 @@ def fast_loop():
             STATE["net"] = rate
             STATE["hist"] = (STATE["hist"] + [list(rate)])[-60:]
         if n % 5 == 0:
-            svc = {s[0]: port_up(s[2]) for s in SERVICES}
+            svc = {s[0]: svc_up(s[0], s[2]) for s in SERVICES}
             try:
                 st = json.loads(sh(["tailscale", "status", "--json"], 5) or "{}")
                 me = st.get("Self", {})
@@ -199,7 +223,9 @@ def stats():
 
 class H(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.startswith("/api/stats"):
+        if self.path.startswith("/api/widget"):
+            body, ctype = json.dumps((lambda d: {"cpu": d.get("cpu"), "temp": d.get("temp"), "ram": (d.get("ram") or {}).get("pct"), "disk": (d.get("nvme") or {}).get("pct"), "uptime": d.get("uptime"), "net": {"down": (d.get("net") or {}).get("down"), "up": (d.get("net") or {}).get("up")}, "services": [{"name": x.get("name"), "up": x.get("up")} for x in d.get("services", []) if x.get("group") not in (LAB, TOOLS)]})(stats())).encode(), "application/json"
+        elif self.path.startswith("/api/stats"):
             body, ctype = json.dumps(stats()).encode(), "application/json"
         elif self.path in ("/", "/index.html"):
             with open(WEB, "rb") as f:

@@ -3,7 +3,7 @@
 A custom, animated home page for my Orange Pi 4 Pro home server, used as my browser start page. It replaced Homer, which I found too plain.
 
 - **Backend:** `opi_dash.py`, Python standard library `http.server` + `psutil`, no framework. Serves `index.html` and a JSON API `/api/stats` on `127.0.0.1:8088`.
-- **Frontend:** `index.html`, a single file with inline CSS/JS, no build step. Live CPU/RAM/temperature/network charts, service tiles grouped as Cloud / Privacy / Media & AI / System, Docker list, NVMe health, last backup age, NPU tagger stats, and a private search box (SearXNG).
+- **Frontend:** `index.html`, a single file with inline CSS/JS, no build step. Live CPU/RAM/temperature/network charts, service tiles grouped as Cloud / Privacy / Media & AI / DevOps & Security Lab / Security, Design & Study Tools / System, Docker list, NVMe health, last backup age, NPU tagger stats, and a private search box (SearXNG).
 - **Access:** never exposed directly. Bound to localhost and published only inside the tailnet with `tailscale serve` on HTTPS port 7443.
 
 Service links are built at runtime from the board's own Tailscale name and IP (`{ts}` / `{ip}` templates), so no hostnames are hard-coded.
