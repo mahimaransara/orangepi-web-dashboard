@@ -14,6 +14,7 @@ WEB = "/usr/local/share/opi-dash/index.html"
 NET_IF = ("wlan", "end", "eth")
 NV = "/srv/dev-disk-by-uuid-<nvme-uuid>"
 EXPORT_MARK = NV + "/backup/export/LAST-EXPORT.txt"
+SYSTEM_TAR = NV + "/backup/export/system.tar.zst"  # weekly
 NPU_DB = "/var/lib/npu-tagger/tags.db"
 SCRUTINY = "http://127.0.0.1:8089/api/summary"
 # key, name, local port to check (or container name), url template ({ts} tailscale name, {ip} tailscale ip), icon, subtitle, group
@@ -47,7 +48,7 @@ SERVICES = [
 ]
 LOCK = threading.Lock()
 STATE = {"net": (0.0, 0.0), "hist": [], "svc": {}, "docker": [], "ts": "", "ip": "", "peers": 0,
-         "npu": None, "health": None, "backup_age": None, "funnel": None}
+         "npu": None, "health": None, "backup_age": None, "system_age": None, "funnel": None}
 
 
 def sh(cmd, timeout=10):
@@ -178,12 +179,27 @@ def fast_loop():
         n += 1
 
 
+def docker_mem(cid, total):
+    """(used, limit) in bytes from the kernel's cgroup files. Same numbers as `docker stats`, almost no CPU."""
+    d = f"/sys/fs/cgroup/system.slice/docker-{cid}.scope/"
+    with open(d + "memory.current") as f:
+        used = int(f.read())
+    with open(d + "memory.stat") as f:
+        cache = next((int(l.split()[1]) for l in f if l.startswith("inactive_file ")), 0)
+    with open(d + "memory.max") as f:
+        lim = f.read().strip()
+    return max(0, used - cache), total if lim == "max" else int(lim)
+
+
 def slow_loop():
     while True:
         rows = []
-        for line in sh(["docker", "stats", "--no-stream", "--format", "{{.Name}}|{{.MemUsage}}"], 30).splitlines():
-            name, _, mem = line.partition("|")
-            rows.append({"name": name, "mem": to_bytes(mem.split(" / ")[0])})
+        for line in sh(["docker", "ps", "--no-trunc", "--format", "{{.ID}}|{{.Names}}"], 30).splitlines():
+            cid, _, name = line.partition("|")
+            try:
+                rows.append({"name": name, "mem": docker_mem(cid, 0)[0]})
+            except (OSError, ValueError):
+                pass
         upd = {"docker": rows}
         for key, fn in (("npu", npu_stats), ("health", nvme_health)):
             try:
@@ -194,6 +210,10 @@ def slow_loop():
             upd["backup_age"] = time.time() - os.path.getmtime(EXPORT_MARK)
         except OSError:
             upd["backup_age"] = None
+        try:
+            upd["system_age"] = time.time() - os.path.getmtime(SYSTEM_TAR)
+        except OSError:
+            upd["system_age"] = None
         out = sh(["tailscale", "funnel", "status"], 6)
         upd["funnel"] = None if not out.strip() else "Funnel on" in out
         with LOCK:
@@ -217,7 +237,7 @@ def stats():
             "net": {"down": s["net"][0], "up": s["net"][1], "hist": s["hist"]},
             "docker": s["docker"], "services": services, "ts": ts, "ip": ip,
             "peers": s["peers"], "uptime": int(time.time() - psutil.boot_time()),
-            "npu": s["npu"], "health": s["health"], "backup_age": s["backup_age"],
+            "npu": s["npu"], "health": s["health"], "backup_age": s["backup_age"], "system_age": s["system_age"],
             "funnel": s["funnel"]}
 
 

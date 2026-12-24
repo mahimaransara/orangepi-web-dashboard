@@ -112,7 +112,8 @@ footer{display:flex;flex-wrap:wrap;gap:10px 22px;color:var(--mute);font-size:13p
     <div class="card in" style="animation-delay:.48s"><h2>Health & Backup</h2>
       <div class="kv"><span>NVMe health</span><b id="h-nvme">–</b></div>
       <div class="kv"><span>NVMe temperature</span><b id="h-temp">–</b></div>
-      <div class="kv"><span>Last backup export</span><b id="h-bkp">–</b></div>
+      <div class="kv"><span>Last daily backup</span><b id="h-bkp">–</b></div>
+      <div class="kv"><span>Last system backup (weekly)</span><b id="h-sys">–</b></div>
       <div class="kv"><span>NPU driver</span><b id="h-npu">–</b></div>
     </div>
   </div>
@@ -190,6 +191,7 @@ function render(d){
   $("#h-nvme").innerHTML=h?st(h.ok,h.ok?"Passed":"FAILED"):st(null,"–");
   $("#h-temp").textContent=h&&h.temp?`${Math.round(h.temp)}°C`:"–";
   const b=d.backup_age;$("#h-bkp").innerHTML=st(b==null?null:b<36*3600,ago(b));
+  const w=d.system_age;$("#h-sys").innerHTML=st(w==null?null:w<8*86400,ago(w));
   $("#h-npu").innerHTML=st(n.loaded===undefined?null:n.loaded,n.loaded?"Loaded · 3 TOPS":"Not loaded");
   const u=d.uptime;$("#f-up").textContent=`⏱ Up ${Math.floor(u/86400)}d ${Math.floor(u%86400/3600)}h`;
   $("#f-ip").textContent=d.ip?`🌐 ${d.ip}`:"";$("#f-peers").textContent=`👥 ${d.peers} devices online`}
